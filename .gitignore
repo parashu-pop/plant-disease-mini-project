@@ -1,0 +1,22 @@
+# Node
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Artifacts and models
+backend/artifacts/
+*.pth
+
+# Vite dev
+dist/
+
+# System
+.DS_Store
+Thumbs.db
