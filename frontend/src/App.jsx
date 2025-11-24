@@ -4,6 +4,8 @@ import './App.css'
 function App() {
   const [selectedFile, setSelectedFile] = useState(null)
   const [prediction, setPrediction] = useState(null)
+  const [explanation, setExplanation] = useState(null)
+  const [sources, setSources] = useState([])
   const [previewUrl, setPreviewUrl] = useState(null)
   const [messages, setMessages] = useState([
     { id: 1, role: 'assistant', text: 'Hello — I am your assistant. Ask me about the model or how to run training.', time: Date.now() }
@@ -36,6 +38,28 @@ function App() {
     } else {
       setPrediction({ error: 'no_predictions' })
     }
+    // clear previous explanation when new predict run
+    setExplanation(null)
+    setSources([])
+  }
+
+  const explainImage = async () => {
+    if (!selectedFile) return alert('pick a file first')
+    const fd = new FormData()
+    fd.append('file', selectedFile)
+    setExplanation('loading')
+    const res = await fetch('/api/explain', { method: 'POST', body: fd })
+    if (!res.ok) {
+      let txt
+      try { txt = await res.json(); } catch (e) { txt = await res.text(); }
+      setExplanation({ error: txt })
+      return
+    }
+    const json = await res.json()
+    // expected { prediction: {class,prob}, explanation: str, sources: [...] }
+    setPrediction(json.prediction ?? null)
+    setExplanation(json.explanation ?? null)
+    setSources(json.sources ?? [])
   }
   // update preview URL when file changes
   useEffect(() => {
@@ -83,6 +107,7 @@ function App() {
             <div className="controls">
               <input className="file-input" type="file" accept="image/*" onChange={e => setSelectedFile(e.target.files?.[0] ?? null)} />
               <button className="btn primary" onClick={uploadAndPredict} disabled={!selectedFile}>Upload & Predict</button>
+              <button className="btn" onClick={explainImage} disabled={!selectedFile}>Explain</button>
             </div>
             {previewUrl && (
               <div className="preview-wrap">
@@ -92,6 +117,7 @@ function App() {
             <div className="result">
               {prediction === null && <div className="muted">no prediction yet</div>}
               {prediction === 'loading' && <div className="muted">Predicting…</div>}
+              {explanation === 'loading' && <div className="muted">Generating explanation…</div>}
               {prediction && prediction.error && (
                 <div className="error">Error: {typeof prediction.error === 'string' ? prediction.error : JSON.stringify(prediction.error)}</div>
               )}
@@ -99,6 +125,25 @@ function App() {
                 <div className="top-result">
                   <div className="label">{prediction.topClass}</div>
                   <div className="prob">{(prediction.prob * 100).toFixed(2)}%</div>
+                </div>
+              )}
+              {explanation && explanation.error && (
+                <div className="error">Explanation Error: {typeof explanation.error === 'string' ? explanation.error : JSON.stringify(explanation.error)}</div>
+              )}
+              {explanation && typeof explanation === 'string' && explanation !== 'loading' && (
+                <div className="explanation">
+                  <h4>Explanation</h4>
+                  <div className="explain-text">{explanation}</div>
+                  {sources && sources.length > 0 && (
+                    <div className="sources">
+                      <h5>Sources</h5>
+                      <ul>
+                        {sources.map(s => (
+                          <li key={s.id}><strong>{s.source ?? `doc-${s.id}`}</strong>: {s.text?.slice(0, 200)}{s.text && s.text.length > 200 ? '…' : ''}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
